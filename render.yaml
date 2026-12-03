@@ -1,5 +1,5 @@
-# Render Blueprint for a NEW production environment.
-# Review plan costs and service names before clicking Apply in Render.
+# Zero-cost hobby/demo deployment only. No Render database, worker, or paid disk
+# is provisioned by this Blueprint. Supply DATABASE_URL from a Neon Free project.
 services:
   - type: web
     runtime: static
@@ -36,23 +36,27 @@ services:
     runtime: docker
     name: supportiq-backend
     region: singapore
-    plan: 0.5c-512mb
+    plan: free
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /api/v1/health
     autoDeployTrigger: off
-    maxShutdownDelaySeconds: 150
+    maxShutdownDelaySeconds: 30
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: supportiq-db
-          property: connectionString
+        sync: false
       - key: PORT
         value: "10000"
       - key: FRONTEND_ORIGIN
-        sync: false
+        fromService:
+          type: web
+          name: supportiq-frontend
+          envVarKey: RENDER_EXTERNAL_URL
       - key: FRONTEND_URL
-        sync: false
+        fromService:
+          type: web
+          name: supportiq-frontend
+          envVarKey: RENDER_EXTERNAL_URL
       - key: SUPPORTIQ_JWT_SECRET
         generateValue: true
       - key: AUTH_COOKIE_SECURE
@@ -61,32 +65,48 @@ services:
         value: "false"
       - key: SEED_DEMO_ADMIN
         value: "false"
-      - key: GEMINI_API_KEY
-        sync: false
       - key: EMBEDDING_PROVIDER
         value: gemini
-      - key: GEMINI_EMBEDDING_API_KEY
-        sync: false
       - key: GEMINI_EMBEDDING_MODEL
         value: gemini-embedding-2
-      - key: GEMINI_MODEL
-        value: gemini-3.8-flash
       - key: RAG_CHUNK_SIZE
         value: "1800"
       - key: RAG_CHUNK_OVERLAP
         value: "240"
       - key: DB_POOL_MAX_SIZE
-        value: "8"
+        value: "3"
       - key: DB_POOL_MIN_IDLE
-        value: "2"
+        value: "0"
       - key: AI_PROCESSING_DISPATCH_LOCALLY
         value: "false"
       - key: AI_WORKER_ENABLED
-        value: "false"
+        value: "true"
       - key: AI_WORKER_POLL_MS
-        value: "5000"
+        value: "10000"
+      - key: AI_WORKER_BATCH_SIZE
+        value: "1"
       - key: AI_WORKER_STALE_MINUTES
         value: "30"
+      - key: KNOWLEDGE_PROCESSOR_CORE_POOL_SIZE
+        value: "1"
+      - key: KNOWLEDGE_PROCESSOR_MAX_POOL_SIZE
+        value: "1"
+      - key: KNOWLEDGE_PROCESSOR_QUEUE_CAPACITY
+        value: "4"
+      - key: JAVA_TOOL_OPTIONS
+        value: >-
+          -Xms64m -Xmx288m -XX:MaxMetaspaceSize=112m
+          -XX:MaxDirectMemorySize=16m -XX:ActiveProcessorCount=1 -Xss512k
+      - key: SERVER_TOMCAT_THREADS_MAX
+        value: "20"
+      - key: SERVER_TOMCAT_ACCEPT_COUNT
+        value: "10"
+      - key: SPRING_DATASOURCE_HIKARI_KEEPALIVE_TIME
+        value: "0"
+      - key: SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT
+        value: "60000"
+      - key: SPRING_DATASOURCE_HIKARI_MAX_LIFETIME
+        value: "300000"
       - key: PAYMENT_PROVIDER
         value: DEMO
       - key: PAYMENT_LIVE_ENABLED
@@ -99,71 +119,3 @@ services:
         generateValue: true
       - key: BILLING_GRACE_DAYS
         value: "7"
-
-  - type: worker
-    runtime: docker
-    name: supportiq-worker
-    region: singapore
-    plan: 0.5c-512mb
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: ./backend
-    dockerCommand: worker
-    autoDeployTrigger: off
-    maxShutdownDelaySeconds: 150
-    envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: supportiq-db
-          property: connectionString
-      - key: FRONTEND_ORIGIN
-        fromService:
-          type: web
-          name: supportiq-backend
-          envVarKey: FRONTEND_ORIGIN
-      - key: FRONTEND_URL
-        fromService:
-          type: web
-          name: supportiq-backend
-          envVarKey: FRONTEND_URL
-      - key: SUPPORTIQ_JWT_SECRET
-        fromService:
-          type: web
-          name: supportiq-backend
-          envVarKey: SUPPORTIQ_JWT_SECRET
-      - key: GEMINI_API_KEY
-        fromService:
-          type: web
-          name: supportiq-backend
-          envVarKey: GEMINI_API_KEY
-      - key: EMBEDDING_PROVIDER
-        value: gemini
-      - key: GEMINI_EMBEDDING_API_KEY
-        fromService:
-          type: web
-          name: supportiq-backend
-          envVarKey: GEMINI_EMBEDDING_API_KEY
-      - key: GEMINI_EMBEDDING_MODEL
-        value: gemini-embedding-2
-      - key: DB_POOL_MAX_SIZE
-        value: "3"
-      - key: DB_POOL_MIN_IDLE
-        value: "1"
-      - key: AI_PROCESSING_DISPATCH_LOCALLY
-        value: "false"
-      - key: AI_WORKER_ENABLED
-        value: "true"
-      - key: AI_WORKER_POLL_MS
-        value: "5000"
-      - key: AI_WORKER_STALE_MINUTES
-        value: "30"
-
-databases:
-  - name: supportiq-db
-    databaseName: supportiq
-    user: supportiq
-    region: singapore
-    plan: 0.5c-1g
-    diskSizeGB: 15
-    postgresMajorVersion: "16"
-    connectionPool: none
-    ipAllowList: []

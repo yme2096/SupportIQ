@@ -129,8 +129,8 @@ public class KnowledgeDocumentService {
     }
 
     public void processAsync(UUID companyId, UUID documentId) {
-        // UPLOADED is the durable queue state. In Render production a dedicated worker polls this state;
-        // local Compose keeps the existing in-process executor for a zero-setup developer experience.
+        // UPLOADED is durable in PostgreSQL. The low-cost web deployment polls it in-process;
+        // local Compose can instead process it immediately with the bounded executor.
         if (!dispatchLocally) return;
         try { executor.execute(() -> processNow(companyId,documentId)); }
         catch(Exception ex) {

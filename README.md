@@ -117,12 +117,14 @@ The latest recorded local run passed 27 backend tests and 5 frontend tests. The 
 - [Demo walkthrough](DEMO_GUIDE.md) and [interview guide](INTERVIEW_GUIDE.md)
 - [Known limitations](KNOWN_LIMITATIONS.md)
 - [Deployment preparation](DEPLOYMENT_GUIDE.md)
+- [Zero-cost Render + Neon demonstration deployment](docs/DEPLOYMENT_FREE_TIER.md)
 
 ## Current Limitations
 
 - Live Gemini API calls have not been verified in this local environment because no API key is configured.
 - The local no-key answer path is extractive and uses deterministic hash embeddings; it is not a generative model or broad semantic model.
 - Order and subscription payments are demo-only. Email delivery and production deployment are not configured or verified.
+- A free-tier Render + Neon deployment configuration is included, but no public cloud deployment has been created or verified yet. The backend requires authenticated provider setup, a Neon connection string, and confirmed free-plan quotas.
 - This project has not completed an external penetration test or production operations review.
 
 SupportIQ is an actively demonstrable local SaaS project. The limitations above should be addressed before using it with real customers or payment data.
