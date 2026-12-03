@@ -21,12 +21,12 @@ public class CustomerIntentClassifier {
     private static final Pattern CLARIFICATION=Pattern.compile("\\b(?:what do you mean|can you explain|please explain|could you clarify|i do not understand|i don't understand|say that again|repeat that)\\b");
     private static final Pattern FOLLOW_UP=Pattern.compile("^(?:(?:and )?(?:what|how|when|where|why) about (?:that|it|this|those|them)|(?:what|how|why|when|where) if (?:that|it|this|those)|how long does (?:that|it) take|does that apply|is that right|and then|what next|why is that)\\b|\\b(?:that|it|those|they)\\s+(?:too|also|then)\\b");
     private static final Pattern HUMAN=Pattern.compile("^(?:agent|human|representative|real person)$|\\b(?:human agent|live agent|real person|speak to (?:a )?(?:person|human|agent)|talk to (?:a )?(?:person|human|agent)|connect me to (?:a )?(?:person|human|agent)|transfer me|representative|customer service agent|support agent)\\b");
-    private static final Pattern DISSATISFACTION=Pattern.compile("\\b(?:wrong answer|incorrect answer|not correct|that is incorrect|that's incorrect|not helpful|unhelpful|useless|still not (?:solved|helpful)|does not solve|doesn't solve|frustrated|angry|unacceptable|fed up|disappointed with (?:this|your answer|the answer))\\b");
+    private static final Pattern DISSATISFACTION=Pattern.compile("\\b(?:wrong answer|incorrect answer|not correct|that is incorrect|that's incorrect|not helpful|unhelpful|useless|did(?: not|n't) help|not what i asked|not happy|still not (?:solved|helpful)|does not solve|doesn't solve|frustrated|angry|unacceptable|fed up|disappointed with (?:this|your answer|the answer))\\b");
     private static final Pattern COMPLAINT=Pattern.compile("\\b(?:complaint|complain|damaged|broken|defective|wrong item|missing item|item never arrived|package never arrived|charged twice|overcharged|late delivery|poor service|bad service)\\b");
     private static final Pattern REFUND=Pattern.compile("\\b(?:refund|money back|reimburse(?:ment|d)?)\\b");
     private static final Pattern CANCEL_POLICY=Pattern.compile("\\b(?:cancellation|cancelation)\\s+polic(?:y|ies)\\b|\\bhow (?:do|can) i cancel\\b");
     private static final Pattern CANCELLATION=Pattern.compile("\\b(?:cancel|cancellation|cancelation)\\b");
-    private static final Pattern ORDER=Pattern.compile("\\b(?:where(?:s| is) (?:my )?(?:order|package)|track(?:ing)? (?:my )?(?:order|package)|order (?:status|tracking|shipped|delivery)|(?:delivery|shipping) status|my (?:order|package) (?:is )?(?:late|missing|not arrived)|shipment status)\\b");
+    private static final Pattern ORDER=Pattern.compile("\\b(?:where(?:'s|s| is) (?:my )?(?:order|package)|track(?:ing)? (?:my )?(?:order|package)|order (?:status|tracking|shipped|delivery)|(?:delivery|shipping) status|my (?:order|package) (?:is )?(?:late|missing|not arrived)|shipment status)\\b");
     private static final Pattern POLICY=Pattern.compile("\\b(?:polic(?:y|ies)|returns?|exchanges?|warrant(?:y|ies)|shipping|delivery time|business hours|opening hours|privacy|terms|payment methods|eligible|eligibility)\\b");
     private static final Pattern REFUND_POLICY=Pattern.compile("\\brefund\\b.*\\b(?:policy|policies|process|time|days|eligible|eligibility|terms|rules|long|take|work)\\b");
     private static final Pattern PRODUCT=Pattern.compile("\\b(?:product|products|service|services|feature|features|compatible|compatibility|available|availability|price|pricing|cost|subscription|plan|plans|account|login|password|sign in|sign-in|website|store)\\b");
@@ -40,7 +40,7 @@ public class CustomerIntentClassifier {
         if(HUMAN.matcher(text).find()) return Intent.HUMAN_AGENT_REQUEST;
         if(DISSATISFACTION.matcher(text).find()) return Intent.DISSATISFACTION;
         if(COMPLAINT.matcher(text).find()) return Intent.COMPLAINT;
-        if(hasConversationContext&&FOLLOW_UP.matcher(text).find()&&!text.matches(".*\\b(?:refund|money back|order|shipment|cancel|account|payment|product|service|policy|return|warranty|shipping|delivery|subscription|plan)\\b.*")) return Intent.FOLLOW_UP;
+        if(hasConversationContext&&FOLLOW_UP.matcher(text).find()) return Intent.FOLLOW_UP;
         if(CANCEL_POLICY.matcher(text).find()) return Intent.POLICY_QUESTION;
         if(REFUND_POLICY.matcher(text).find()) return Intent.POLICY_QUESTION;
         if(CANCELLATION.matcher(text).find()) return Intent.CANCELLATION_REQUEST;

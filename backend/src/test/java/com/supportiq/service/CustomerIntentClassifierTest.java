@@ -28,6 +28,7 @@ class CustomerIntentClassifierTest {
         assertEquals(CustomerIntentClassifier.Intent.ASSISTANCE_REQUEST,classifier.classify("Can you help me?",false));
         assertEquals(CustomerIntentClassifier.Intent.CLARIFICATION_REQUEST,classifier.classify("What do you mean?",false));
         assertEquals(CustomerIntentClassifier.Intent.FOLLOW_UP,classifier.classify("What about that?",true));
+        assertEquals(CustomerIntentClassifier.Intent.FOLLOW_UP,classifier.classify("Does that apply to my refund?",true));
     }
 
     @Test
@@ -45,6 +46,7 @@ class CustomerIntentClassifierTest {
         assertEquals(CustomerIntentClassifier.Intent.HUMAN_AGENT_REQUEST,classifier.classify("Please connect me to a real person.",false));
         assertEquals(CustomerIntentClassifier.Intent.HUMAN_AGENT_REQUEST,classifier.classify("Agent",false));
         assertEquals(CustomerIntentClassifier.Intent.DISSATISFACTION,classifier.classify("That answer is not helpful.",false));
+        assertEquals(CustomerIntentClassifier.Intent.DISSATISFACTION,classifier.classify("That did not help.",false));
         assertEquals(CustomerIntentClassifier.Intent.COMPLAINT,classifier.classify("My item arrived damaged.",false));
     }
 
