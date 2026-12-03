@@ -2,6 +2,14 @@
 
 SupportIQ is a multi-tenant customer support SaaS portfolio project. It brings company knowledge, customer conversations, agent operations, order support, and subscription usage into one workspace. Businesses can add a support widget to their website, while customers can chat without creating a SupportIQ account.
 
+## Live demo
+
+- **Web app:** https://supportiq-frontend-uu7f.onrender.com
+- **Backend health:** https://supportiq-backend-uu7f.onrender.com/api/v1/health
+- **Website widget script:** https://supportiq-frontend-uu7f.onrender.com/supportiq-widget.js
+
+The live configuration uses Render Free static hosting and one Render Free backend web service, with PostgreSQL on the existing Neon Free project. See [deployment verification](docs/DEPLOYMENT_FREE_TIER.md) for verified checks and free-tier limits.
+
 ## Features
 
 - Company registration, onboarding, role-based access, agent invitations, and tenant-scoped data.
@@ -121,10 +129,9 @@ The latest recorded local run passed 27 backend tests and 5 frontend tests. The 
 
 ## Current Limitations
 
-- Live Gemini API calls have not been verified in this local environment because no API key is configured.
-- The local no-key answer path is extractive and uses deterministic hash embeddings; it is not a generative model or broad semantic model.
-- Order and subscription payments are demo-only. Email delivery and production deployment are not configured or verified.
-- A free-tier Render + Neon deployment configuration is included, but no public cloud deployment has been created or verified yet. The backend requires authenticated provider setup, a Neon connection string, and confirmed free-plan quotas.
-- This project has not completed an external penetration test or production operations review.
-
-SupportIQ is an actively demonstrable local SaaS project. The limitations above should be addressed before using it with real customers or payment data.
+- The Render backend sleeps after 15 minutes without traffic, so the first request after idle time can take about a minute. This is a portfolio demonstration on free tiers, not a production availability commitment.
+- The existing Neon Free project stores uploaded source files, extracted text, embeddings, conversations, and application records in PostgreSQL. Storage and compute are limited by the Neon Free quota; this is not a backup or high-availability guarantee.
+- Gemini credentials are not configured on the live deployment. It uses local deterministic embeddings and the safe extractive/fallback response path.
+- Live billing and refunds are demo-only; no payment or refund money is transferred. Email delivery is not configured, so live agent invitations can be created but do not return a shareable invitation link.
+- API and WebSocket workflows have been verified live. A full signed-in visual browser walkthrough, mobile layout review, real AGENT-role invitation acceptance, and Super Admin dashboard walkthrough remain unverified.
+- The service has not had an external penetration test or production operations review.
