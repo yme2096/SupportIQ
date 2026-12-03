@@ -2,6 +2,7 @@ package com.supportiq.security;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -47,6 +48,7 @@ class AuthenticationTenantIntegrationTest {
     @Autowired JwtEncoder jwtEncoder;
     @Autowired com.supportiq.billing.BillingProvider billingProvider;
     @Autowired org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    @Value("${app.payments.webhook-secret}") String paymentWebhookSecret;
     @LocalServerPort int port;
 
     @Test
@@ -238,7 +240,7 @@ class AuthenticationTenantIntegrationTest {
         String webhook="{\"eventId\":\"event-"+suffix+"\",\"refundId\":\""+refundId+"\",\"status\":\"CREDITED\",\"providerReference\":\"demo-provider-"+suffix+"\"}";
         HttpHeaders invalid=new HttpHeaders();invalid.set("X-Provider-Signature","00");invalid.setContentType(MediaType.APPLICATION_JSON);
         assertEquals(HttpStatus.UNAUTHORIZED,http.exchange("/api/payments/webhooks/demo",HttpMethod.POST,new HttpEntity<>(webhook,invalid),Map.class).getStatusCode());
-        javax.crypto.Mac mac=javax.crypto.Mac.getInstance("HmacSHA256");mac.init(new javax.crypto.spec.SecretKeySpec("local-demo-webhook-secret-change-before-deploy".getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
+        javax.crypto.Mac mac=javax.crypto.Mac.getInstance("HmacSHA256");mac.init(new javax.crypto.spec.SecretKeySpec(paymentWebhookSecret.getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
         HttpHeaders valid=new HttpHeaders();valid.set("X-Provider-Signature",HexFormat.of().formatHex(mac.doFinal(webhook.getBytes(StandardCharsets.UTF_8))));valid.setContentType(MediaType.APPLICATION_JSON);
         assertEquals(HttpStatus.OK,http.exchange("/api/payments/webhooks/demo",HttpMethod.POST,new HttpEntity<>(webhook,valid),Map.class).getStatusCode());
         ResponseEntity<Map> duplicateEvent=http.exchange("/api/payments/webhooks/demo",HttpMethod.POST,new HttpEntity<>(webhook,valid),Map.class);assertEquals(Boolean.TRUE,duplicateEvent.getBody().get("duplicate"));
@@ -252,7 +254,7 @@ class AuthenticationTenantIntegrationTest {
         assertEquals(HttpStatus.OK,post("/api/v1/refunds/"+fullRefundId+"/approve",alpha.accessToken,Map.of("approvedAmount","69.50"),Map.class).getStatusCode());
         assertEquals("INITIATED",post("/api/v1/refunds/"+fullRefundId+"/initiate",alpha.accessToken,Map.of(),Map.class).getBody().get("status"));
         String fullWebhook="{\"eventId\":\"full-event-"+suffix+"\",\"refundId\":\""+fullRefundId+"\",\"status\":\"CREDITED\"}";
-        mac.init(new javax.crypto.spec.SecretKeySpec("local-demo-webhook-secret-change-before-deploy".getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
+        mac.init(new javax.crypto.spec.SecretKeySpec(paymentWebhookSecret.getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
         HttpHeaders fullSignature=new HttpHeaders();fullSignature.set("X-Provider-Signature",HexFormat.of().formatHex(mac.doFinal(fullWebhook.getBytes(StandardCharsets.UTF_8))));fullSignature.setContentType(MediaType.APPLICATION_JSON);
         assertEquals(HttpStatus.OK,http.exchange("/api/payments/webhooks/demo",HttpMethod.POST,new HttpEntity<>(fullWebhook,fullSignature),Map.class).getStatusCode());
         assertEquals("REFUNDED",get("/api/v1/orders/"+orderId,alpha.accessToken,Map.class).getBody().get("payment_status"));
@@ -264,7 +266,7 @@ class AuthenticationTenantIntegrationTest {
         String failedRefundId=Objects.toString(http.exchange("/api/public/orders/current/refunds",HttpMethod.POST,new HttpEntity<>(Map.of("amount","15.00","reason","Item did not work.","condition","UNUSED"),failedHeaders),Map.class).getBody().get("id"));
         assertEquals(HttpStatus.OK,post("/api/v1/refunds/"+failedRefundId+"/approve",alpha.accessToken,Map.of(),Map.class).getStatusCode());post("/api/v1/refunds/"+failedRefundId+"/initiate",alpha.accessToken,Map.of(),Map.class);
         String failedWebhook="{\"eventId\":\"failed-event-"+suffix+"\",\"refundId\":\""+failedRefundId+"\",\"status\":\"FAILED\"}";
-        mac.init(new javax.crypto.spec.SecretKeySpec("local-demo-webhook-secret-change-before-deploy".getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
+        mac.init(new javax.crypto.spec.SecretKeySpec(paymentWebhookSecret.getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
         HttpHeaders failedSignature=new HttpHeaders();failedSignature.set("X-Provider-Signature",HexFormat.of().formatHex(mac.doFinal(failedWebhook.getBytes(StandardCharsets.UTF_8))));failedSignature.setContentType(MediaType.APPLICATION_JSON);
         assertEquals(HttpStatus.OK,http.exchange("/api/payments/webhooks/demo",HttpMethod.POST,new HttpEntity<>(failedWebhook,failedSignature),Map.class).getStatusCode());
         assertEquals("FAILED",get("/api/v1/refunds/"+failedRefundId,alpha.accessToken,Map.class).getBody().get("status"));
