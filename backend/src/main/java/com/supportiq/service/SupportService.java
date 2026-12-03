@@ -81,7 +81,8 @@ public class SupportService {
         }
 
         String conversationContext=created?"":recentCustomerVisibleContext(companyId,conversationId);
-        CustomerIntentClassifier.Intent intent=intentClassifier.classify(question,!conversationContext.isBlank());
+        boolean hasTopicContext=created?false:hasSupportTopicContext(companyId,conversationId);
+        CustomerIntentClassifier.Intent intent=intentClassifier.classify(question,hasTopicContext);
         db.update("insert into messages(company_id,conversation_id,sender_type,content) values(?,?,?,?)", companyId, conversationId, "CUSTOMER", question);
         String lower = question.toLowerCase(Locale.ROOT);
         boolean refund = intent==CustomerIntentClassifier.Intent.REFUND_REQUEST;
@@ -314,6 +315,14 @@ public class SupportService {
         if(!inserted.isEmpty())workspace.getObject().onNewTicket(companyId,conversationId,inserted.getFirst());
     }
 
+    private boolean hasSupportTopicContext(UUID companyId,UUID conversationId) {
+        List<String> priorQuestions=db.query("select content from messages where company_id=? and conversation_id=? and sender_type='CUSTOMER' and visibility='CUSTOMER' order by created_at desc limit 4",
+                (rs,n)->rs.getString(1),companyId,conversationId);
+        return priorQuestions.stream().map(message->intentClassifier.classify(message,false)).anyMatch(intent->switch(intent) {
+            case POLICY_QUESTION,PRODUCT_SERVICE_QUESTION,ORDER_TRACKING,CANCELLATION_REQUEST,REFUND_REQUEST,COMPLAINT,DISSATISFACTION -> true;
+            default -> false;
+        });
+    }
     private String recentCustomerVisibleContext(UUID companyId,UUID conversationId) {
         List<String> turns=db.query("select sender_type,content from messages where company_id=? and conversation_id=? and visibility='CUSTOMER' and sender_type in ('CUSTOMER','AI','AGENT') order by created_at desc limit 8",
                 (rs,n)->Objects.toString(rs.getString("sender_type"),"")+": "+Objects.toString(rs.getString("content"),""),companyId,conversationId);
