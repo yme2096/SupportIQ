@@ -41,7 +41,6 @@ services:
     dockerContext: ./backend
     healthCheckPath: /api/v1/health
     autoDeployTrigger: off
-    maxShutdownDelaySeconds: 30
     envVars:
       - key: DATABASE_URL
         sync: false
