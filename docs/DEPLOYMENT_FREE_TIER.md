@@ -77,6 +77,10 @@ Keep a payment method off the Render account to preserve the strict no-charge co
 Provider limits can change. Recheck the account billing state and official limits before future deployments or connecting any payment method:
 [Render Free service limits](https://render.com/docs/free), [Render billing FAQ](https://render.com/docs/faq), [Neon pricing](https://neon.com/pricing), [Neon pgvector](https://neon.com/docs/extensions/pgvector).
 
+### Test data and preservation
+
+Live verification created synthetic QA companies, conversations, a knowledge document, orders, a demo refund request, and a pending agent invitation in isolated tenants. These test records were retained. No pre-existing local PostgreSQL volume or pre-existing Neon customer record was reset or deleted.
+
 ### Data persistence
 
 Uploaded source files are stored by the application as PostgreSQL BYTEA, with extracted text and chunks in the same Neon database. They do not depend on the Render web service's ephemeral filesystem. This persists only as long as the Neon project remains active and within its 1 GB Free storage allowance; it is not an independent backup. No local PostgreSQL volume or data was touched by deployment.
