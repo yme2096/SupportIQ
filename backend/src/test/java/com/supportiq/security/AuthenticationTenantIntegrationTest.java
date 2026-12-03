@@ -52,6 +52,53 @@ class AuthenticationTenantIntegrationTest {
     @LocalServerPort int port;
 
     @Test
+    void greetingStaysConversationalAndExplicitHandoffCreatesOnlyOneTicket() {
+        String suffix=UUID.randomUUID().toString().substring(0,8);
+        Account account=register("Intent QA "+suffix,"intent-"+suffix+"@example.test");
+        String companyId=Objects.toString(get("/api/company/profile",account.accessToken,Map.class).getBody().get("id"));
+
+        Map<String,Object> greeting=post("/api/v1/chat/message",account.accessToken,Map.of("message","hi"),Map.class).getBody();
+        assertEquals("GREETING",greeting.get("intent"));
+        assertFalse(Boolean.TRUE.equals(greeting.get("handoffRecommended")));
+        assertTrue(Objects.toString(greeting.get("answer")).toLowerCase(Locale.ROOT).contains("what can i help"));
+        String conversation=Objects.toString(greeting.get("conversationId"));
+        assertEquals(0,db.queryForObject("select count(*) from support_tickets where company_id=?::uuid and conversation_id=?::uuid",Integer.class,companyId,conversation));
+
+        Map<String,Object> thanks=post("/api/v1/chat/message",account.accessToken,Map.of("message","Thank you!","conversationId",conversation),Map.class).getBody();
+        assertEquals("GRATITUDE",thanks.get("intent"));
+        assertFalse(Boolean.TRUE.equals(thanks.get("handoffRecommended")));
+        assertEquals(0,db.queryForObject("select count(*) from support_tickets where company_id=?::uuid and conversation_id=?::uuid",Integer.class,companyId,conversation));
+
+        Map<String,Object> handoff=post("/api/v1/chat/message",account.accessToken,Map.of("message","Please connect me to a human agent.","conversationId",conversation),Map.class).getBody();
+        assertEquals("HUMAN_AGENT_REQUEST",handoff.get("intent"));
+        assertTrue(Boolean.TRUE.equals(handoff.get("handoffRecommended")));
+        assertEquals(1,db.queryForObject("select count(*) from support_tickets where company_id=?::uuid and conversation_id=?::uuid and status not in ('RESOLVED','CLOSED')",Integer.class,companyId,conversation));
+
+        assertEquals(HttpStatus.CONFLICT,post("/api/v1/chat/message",account.accessToken,Map.of("message","I still need a person.","conversationId",conversation),Map.class).getStatusCode());
+        assertEquals(1,db.queryForObject("select count(*) from support_tickets where company_id=?::uuid and conversation_id=?::uuid and status not in ('RESOLVED','CLOSED')",Integer.class,companyId,conversation));
+    }
+    @Test
+    void contextualFollowUpUsesRecentCustomerVisibleMessagesForGroundedRetrieval() {
+        String suffix=UUID.randomUUID().toString().substring(0,8);
+        Account account=register("Follow-up QA "+suffix,"followup-"+suffix+"@example.test");
+        String filename="refund-timing-"+suffix+".md";
+        assertEquals(HttpStatus.ACCEPTED,uploadKnowledge(account.accessToken,filename,"Refunds are processed within five business days after approval.").getStatusCode());
+        awaitReady(account.accessToken,"refund-timing-"+suffix);
+
+        Map<String,Object> first=post("/api/v1/chat/message",account.accessToken,Map.of("message","How long does a refund take?"),Map.class).getBody();
+        assertEquals("POLICY_QUESTION",first.get("intent"));
+        assertTrue(Objects.toString(first.get("answer")).contains("five business days"),first.toString());
+        assertFalse(((List<Map>)first.get("sourceReferences")).isEmpty());
+        String conversation=Objects.toString(first.get("conversationId"));
+
+        Map<String,Object> followUp=post("/api/v1/chat/message",account.accessToken,Map.of("message","How long does that take?","conversationId",conversation),Map.class).getBody();
+        assertEquals("FOLLOW_UP",followUp.get("intent"));
+        assertTrue(Objects.toString(followUp.get("answer")).contains("five business days"));
+        assertTrue(((List<Map>)followUp.get("sourceReferences")).stream().anyMatch(ref->Objects.toString(ref.get("documentName")).equals(filename)));
+        String companyId=Objects.toString(get("/api/company/profile",account.accessToken,Map.class).getBody().get("id"));
+        assertEquals(0,db.queryForObject("select count(*) from support_tickets where company_id=?::uuid and conversation_id=?::uuid",Integer.class,companyId,conversation));
+    }
+    @Test
     void expiredAccessTokenIsRejected() {
         Instant now = Instant.now();
         String expired = jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).type("JWT").build(),
@@ -70,6 +117,19 @@ class AuthenticationTenantIntegrationTest {
         String publicA = Objects.toString(aProfile.get("public_id"));
         String publicB = Objects.toString(bProfile.get("public_id"));
         assertNotEquals(publicA, publicB);
+
+        UUID alphaCompanyId=UUID.fromString(Objects.toString(aProfile.get("id")));
+        ResponseEntity<Map> greeting=http.postForEntity("/api/public/widget/"+publicA+"/chat",Map.of("message","Hi!!!"),Map.class);
+        String greetingConversation=Objects.toString(greeting.getBody().get("conversationId"));
+        String greetingToken=Objects.toString(greeting.getBody().get("chatAccessToken"));
+        assertEquals("GREETING",greeting.getBody().get("intent"));
+        assertFalse(Boolean.TRUE.equals(greeting.getBody().get("handoffRecommended")));
+        assertEquals(0,db.queryForObject("select count(*) from support_tickets where company_id=? and conversation_id=?::uuid",Integer.class,alphaCompanyId,greetingConversation));
+        HttpHeaders greetingHeaders=new HttpHeaders();greetingHeaders.set("X-Conversation-Token",greetingToken);greetingHeaders.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<Map> thanks=http.exchange("/api/public/widget/"+publicA+"/chat",HttpMethod.POST,new HttpEntity<>(Map.of("message","Thank you!","conversationId",greetingConversation),greetingHeaders),Map.class);
+        assertEquals("GRATITUDE",thanks.getBody().get("intent"));
+        assertFalse(Boolean.TRUE.equals(thanks.getBody().get("handoffRecommended")));
+        assertEquals(0,db.queryForObject("select count(*) from support_tickets where company_id=? and conversation_id=?::uuid",Integer.class,alphaCompanyId,greetingConversation));
 
         put("/api/company/settings", b.accessToken, Map.of("workspaceName", "Beta", "widget", Map.of(
                 "name", "Beta help", "logoUrl", "https://example.test/beta.png", "welcomeMessage", "Welcome to Beta support.", "primaryColor", "#1267ab")));
@@ -321,7 +381,7 @@ class AuthenticationTenantIntegrationTest {
                 bCompanyId,foreignSpaceDocument,"FOREIGN SPACE OVERRIDE: exchanges allowed for 999 days.",vectorLiteral(questionVector));
         Map<String,Object> grounded = post("/api/v1/chat/message", b.accessToken,
                 Map.of("message", "Are premium exchanges allowed within 21 days?"), Map.class).getBody();
-        assertTrue(((List<Map>) grounded.get("sourceReferences")).stream().anyMatch(ref -> Objects.toString(ref.get("documentName")).contains("beacon-policy-")));
+        assertTrue(((List<Map>) grounded.get("sourceReferences")).stream().anyMatch(ref -> Objects.toString(ref.get("documentName")).contains("beacon-policy-")),grounded.toString());
         assertFalse(((List<Map>) grounded.get("sourceReferences")).stream().anyMatch(ref -> Objects.toString(ref.get("documentName")).contains("foreign-space-policy-")));
         Map<String,Object> isolated = post("/api/v1/chat/message", a.accessToken,
                 Map.of("message", "Are premium exchanges allowed within 21 days?"), Map.class).getBody();

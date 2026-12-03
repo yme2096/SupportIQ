@@ -33,9 +33,10 @@ public class SupportService {
     private final ObjectProvider<RealtimePublisher> realtime;
     private final ObjectProvider<OrderRefundService> orderRefunds;
     private final BillingService billing;
+    private final CustomerIntentClassifier intentClassifier;
 
-    public SupportService(JdbcTemplate db, KnowledgeRetrievalService retrieval, CompanyAiSettingsService aiSettings, GroundedAnswerService answerService, ObjectProvider<TicketWorkspaceService> workspace,ObjectProvider<RealtimePublisher> realtime,ObjectProvider<OrderRefundService> orderRefunds,BillingService billing) {
-        this.db=db; this.retrieval=retrieval; this.aiSettings=aiSettings; this.answerService=answerService; this.workspace=workspace;this.realtime=realtime;this.orderRefunds=orderRefunds;this.billing=billing;
+    public SupportService(JdbcTemplate db, KnowledgeRetrievalService retrieval, CompanyAiSettingsService aiSettings, GroundedAnswerService answerService, ObjectProvider<TicketWorkspaceService> workspace,ObjectProvider<RealtimePublisher> realtime,ObjectProvider<OrderRefundService> orderRefunds,BillingService billing,CustomerIntentClassifier intentClassifier) {
+        this.db=db; this.retrieval=retrieval; this.aiSettings=aiSettings; this.answerService=answerService; this.workspace=workspace;this.realtime=realtime;this.orderRefunds=orderRefunds;this.billing=billing;this.intentClassifier=intentClassifier;
     }
 
     public Map<String,Object> health() {
@@ -79,35 +80,48 @@ public class SupportService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "A human agent owns this conversation. Please wait for their reply.");
         }
 
+        String conversationContext=created?"":recentCustomerVisibleContext(companyId,conversationId);
+        CustomerIntentClassifier.Intent intent=intentClassifier.classify(question,!conversationContext.isBlank());
         db.update("insert into messages(company_id,conversation_id,sender_type,content) values(?,?,?,?)", companyId, conversationId, "CUSTOMER", question);
         String lower = question.toLowerCase(Locale.ROOT);
-        boolean refund = has(lower, "arn", "credited", "refund status", "where is my refund", "refund delayed", "refund not", "money back", "refund initiated", "has my refund", "my refund", "refund received");
-        boolean orderQuestion = has(lower,"where is my order","track my order","order status","has my order","my order shipped","order shipped","shipping status","delivery status");
-        boolean handoff = has(lower, "human", "agent", "representative", "talk to someone", "speak to someone");
-        boolean unhappy = has(lower, "wrong answer", "not correct", "incorrect", "not helpful", "useless", "still not solved", "not getting correct");
-        boolean damage = has(lower, "damaged", "broken", "defective", "wrong item", "replacement");
+        boolean refund = intent==CustomerIntentClassifier.Intent.REFUND_REQUEST;
+        boolean orderQuestion = intent==CustomerIntentClassifier.Intent.ORDER_TRACKING;
+        boolean cancellation = intent==CustomerIntentClassifier.Intent.CANCELLATION_REQUEST;
+        boolean sensitiveCombinedRequest=(refund||orderQuestion)&&Pattern.compile("\\b(?:order|package|shipment)\\b.*\\b(?:refund|money back)\\b|\\b(?:refund|money back)\\b.*\\b(?:order|package|shipment)\\b").matcher(lower).find();
+        boolean handoff = sensitiveCombinedRequest || intent==CustomerIntentClassifier.Intent.HUMAN_AGENT_REQUEST
+                || intent==CustomerIntentClassifier.Intent.DISSATISFACTION
+                || intent==CustomerIntentClassifier.Intent.COMPLAINT
+                || (cancellation && (!lower.contains("order") || !Objects.toString(body.get("orderAccessToken"),"").isBlank()));
+        boolean needsClarification = intent==CustomerIntentClassifier.Intent.GREETING
+                || intent==CustomerIntentClassifier.Intent.FAREWELL
+                || intent==CustomerIntentClassifier.Intent.GRATITUDE
+                || intent==CustomerIntentClassifier.Intent.GENERAL_CONVERSATION
+                || intent==CustomerIntentClassifier.Intent.ASSISTANCE_REQUEST
+                || intent==CustomerIntentClassifier.Intent.CLARIFICATION_REQUEST
+                || intent==CustomerIntentClassifier.Intent.UNSUPPORTED;
         Matcher matcher = Pattern.compile("\\bSS-\\d{5}\\b", Pattern.CASE_INSENSITIVE).matcher(question);
         String orderRef = matcher.find() ? matcher.group().toUpperCase(Locale.ROOT) : null;
         Map<String,Object> order = Map.of();
         String orderAccessToken=Objects.toString(body.get("orderAccessToken"),"");
         if(!orderAccessToken.isBlank()) try { order=orderRefunds.getObject().assistantOrderContext(orderAccessToken,companyId); } catch(ResponseStatusException ignored) { order=Map.of(); }
         if(orderRef!=null&&!orderRef.equalsIgnoreCase(Objects.toString(order.get("order_number"),""))) order=Map.of();
-        boolean unknownRefund = refund && order.isEmpty();
-        boolean unknownOrder = orderQuestion && order.isEmpty();
-        boolean unknownSensitive = unknownRefund || unknownOrder;
-        boolean escalate = handoff || unhappy || damage || unknownRefund;
-        String reason = handoff ? "Customer requested a human agent" : unhappy ? "Customer reported an incorrect or unhelpful answer" :
-                damage ? "Damaged/defective item requires review" : unknownSensitive ? "Order/refund information requires customer verification" : "";
+        boolean unknownSensitive = (refund || orderQuestion || cancellation) && order.isEmpty();
+        boolean escalate = handoff;
+        String reason = intent==CustomerIntentClassifier.Intent.HUMAN_AGENT_REQUEST ? "Customer requested a human agent"
+                : intent==CustomerIntentClassifier.Intent.DISSATISFACTION ? "Customer reported an incorrect or unhelpful answer"
+                : intent==CustomerIntentClassifier.Intent.COMPLAINT ? "Customer reported a product or service problem"
+                : cancellation ? "Customer requested a sensitive cancellation action" : sensitiveCombinedRequest ? "Customer requested sensitive order and refund assistance" : "";
         String answer;
         List<String> sources = new ArrayList<>();
         List<Map<String,Object>> sourceReferences = new ArrayList<>();
         Double retrievalScore = null;
-        if (unknownSensitive) escalate=true;
-        if (escalate) {
-            answer = unknownSensitive
-                    ? "I can't securely verify that order from this chat. Please use the company's secure order lookup with your order number and matching customer details, or I can connect you with a support agent."
-                    : "I'm sorry this hasn't been resolved. I'm connecting you with a human support agent and sharing this conversation so you won't need to repeat the details.";
-            createTicket(companyId, conversationId, reason, refund ? "Refund assistance required" : "Order assistance required", refund ? "HIGH" : "NORMAL");
+        if (needsClarification) {
+            answer=socialResponse(intent,companyId);
+        } else if (escalate) {
+            answer = "I'm sorry this needs a closer look. I'm connecting you with a human support agent and sharing this conversation so you won't need to repeat the details.";
+            createTicket(companyId, conversationId, reason, refund ? "Refund assistance required" : orderQuestion ? "Order assistance required" : "Customer support follow-up", refund ? "HIGH" : "NORMAL");
+        } else if (unknownSensitive) {
+            answer="I can help with that, but I can't verify order or refund details from this message alone. Please use the secure order lookup with your order number, checkout email, and postal code. If you need a person, ask me to connect you with an agent.";
         } else if ((refund||orderQuestion) && !order.isEmpty()) {
             String number=Objects.toString(order.get("order_number"),"verified order");
             if(refund) {
@@ -130,7 +144,7 @@ public class SupportService {
             if(!options.enabled()) {
                 answer=options.fallbackResponse(); escalate=options.handoffOnUnknown(); reason="Company AI assistant is disabled";
             } else {
-                KnowledgeRetrievalService.RetrievalResult result=retrieval.retrieve(companyId,question,options);
+                KnowledgeRetrievalService.RetrievalResult result=retrieval.retrieve(companyId,intent==CustomerIntentClassifier.Intent.FOLLOW_UP?question+"\nRecent context: "+conversationContext:question,options);
                 List<KnowledgeChunk> relevant=result.chunks();
                 sources.addAll(relevant.stream().map(KnowledgeChunk::documentName).distinct().toList());
                 sourceReferences.addAll(relevant.stream().map(this::sourceReference).toList());
@@ -144,7 +158,7 @@ public class SupportService {
                     escalate=options.handoffOnUnknown();
                     reason="Conflicting knowledge sources require human review";
                 } else {
-                    GroundedAnswerService.AnswerResult generated=answerService.answer(question,relevant,options);
+                    GroundedAnswerService.AnswerResult generated=answerService.answer(question,relevant,options,intent==CustomerIntentClassifier.Intent.FOLLOW_UP?conversationContext:"");
                     answer=generated.answer();
                     if(GroundedAnswerService.NO_MATCHING_SOURCE_REASON.equals(generated.reason())) {
                         sources.clear();
@@ -171,6 +185,7 @@ public class SupportService {
         result.put("escalated", escalate);
         result.put("escalationReason", reason);
         result.put("status", status);
+        result.put("intent",intent.name());
         if (chatToken != null) result.put("chatAccessToken", chatToken);
         return result;
     }
@@ -299,6 +314,29 @@ public class SupportService {
         if(!inserted.isEmpty())workspace.getObject().onNewTicket(companyId,conversationId,inserted.getFirst());
     }
 
+    private String recentCustomerVisibleContext(UUID companyId,UUID conversationId) {
+        List<String> turns=db.query("select sender_type,content from messages where company_id=? and conversation_id=? and visibility='CUSTOMER' and sender_type in ('CUSTOMER','AI','AGENT') order by created_at desc limit 8",
+                (rs,n)->Objects.toString(rs.getString("sender_type"),"")+": "+Objects.toString(rs.getString("content"),""),companyId,conversationId);
+        Collections.reverse(turns);
+        String context=String.join("\n",turns);
+        return context.length()>2400?context.substring(context.length()-2400):context;
+    }
+
+    private String socialResponse(CustomerIntentClassifier.Intent intent,UUID companyId) {
+        String companyName="our support team";
+        try { companyName=db.queryForObject("select name from companies where id=?",String.class,companyId); } catch(Exception ignored) { }
+        return switch(intent) {
+            case GREETING -> "Hi! I'm here to help with "+companyName+". What can I help you with today?";
+            case FAREWELL -> "Goodbye! If you need help later, just send us a message.";
+            case GRATITUDE -> "You're welcome! Is there anything else I can help you with?";
+            case GENERAL_CONVERSATION -> "I'm here to help with products, services, orders, or company policies. What would you like help with?";
+            case ASSISTANCE_REQUEST -> "Of course. What are you trying to do, or what problem can I help you with?";
+            case CLARIFICATION_REQUEST -> "Sure. Which part would you like me to explain? You can include the product, order, or policy you're asking about.";
+            case FOLLOW_UP -> "Which earlier message or topic are you referring to?";
+            case UNSUPPORTED -> "I can help with "+companyName+" products, services, orders, and policies. What support question can I help with?";
+            default -> "How can I help you today?";
+        };
+    }
     private boolean has(String text, String... terms) { for (String term : terms) if (text.contains(term)) return true; return false; }
     private String json(Object value) { try { return json.writeValueAsString(value); } catch (Exception ex) { return "[]"; } }
     private String randomToken() { return UUID.randomUUID() + "." + UUID.randomUUID(); }
