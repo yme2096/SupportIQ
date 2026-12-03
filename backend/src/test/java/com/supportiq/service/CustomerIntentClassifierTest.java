@@ -29,6 +29,7 @@ class CustomerIntentClassifierTest {
         assertEquals(CustomerIntentClassifier.Intent.CLARIFICATION_REQUEST,classifier.classify("What do you mean?",false));
         assertEquals(CustomerIntentClassifier.Intent.FOLLOW_UP,classifier.classify("What about that?",true));
         assertEquals(CustomerIntentClassifier.Intent.FOLLOW_UP,classifier.classify("Does that apply to my refund?",true));
+        assertEquals(CustomerIntentClassifier.Intent.CLARIFICATION_REQUEST,classifier.classify("Does that apply to my refund?",false));
     }
 
     @Test

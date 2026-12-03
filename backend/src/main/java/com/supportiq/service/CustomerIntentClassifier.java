@@ -40,7 +40,7 @@ public class CustomerIntentClassifier {
         if(HUMAN.matcher(text).find()) return Intent.HUMAN_AGENT_REQUEST;
         if(DISSATISFACTION.matcher(text).find()) return Intent.DISSATISFACTION;
         if(COMPLAINT.matcher(text).find()) return Intent.COMPLAINT;
-        if(hasConversationContext&&FOLLOW_UP.matcher(text).find()) return Intent.FOLLOW_UP;
+        if(FOLLOW_UP.matcher(text).find()) return hasConversationContext?Intent.FOLLOW_UP:Intent.CLARIFICATION_REQUEST;
         if(CANCEL_POLICY.matcher(text).find()) return Intent.POLICY_QUESTION;
         if(REFUND_POLICY.matcher(text).find()) return Intent.POLICY_QUESTION;
         if(CANCELLATION.matcher(text).find()) return Intent.CANCELLATION_REQUEST;
@@ -54,7 +54,6 @@ public class CustomerIntentClassifier {
         if(GRATITUDE.matcher(social).matches()) return Intent.GRATITUDE;
         if(isGeneralConversation(social)) return Intent.GENERAL_CONVERSATION;
         if(CLARIFICATION.matcher(text).find()) return hasConversationContext?Intent.FOLLOW_UP:Intent.CLARIFICATION_REQUEST;
-        if(FOLLOW_UP.matcher(text).find()) return hasConversationContext?Intent.FOLLOW_UP:Intent.CLARIFICATION_REQUEST;
         if(VAGUE_HELP.matcher(social).matches()||ASSISTANCE.matcher(text).find()) return Intent.ASSISTANCE_REQUEST;
         if(UNRELATED.matcher(text).find()) return Intent.UNSUPPORTED;
         if(text.matches(".*\\b(?:what|how|when|where|which|who|is|are|do|does|can|could|will)\\b.*")

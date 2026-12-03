@@ -65,6 +65,10 @@ class AuthenticationTenantIntegrationTest {
         Map<String,Object> ambiguous=post("/api/v1/chat/message",account.accessToken,Map.of("message","What about that?","conversationId",conversation),Map.class).getBody();
         assertEquals("CLARIFICATION_REQUEST",ambiguous.get("intent"));
         assertFalse(Boolean.TRUE.equals(ambiguous.get("handoffRecommended")));
+        Map<String,Object> ambiguousRefund=post("/api/v1/chat/message",account.accessToken,Map.of("message","Does that apply to my refund?","conversationId",conversation),Map.class).getBody();
+        assertEquals("CLARIFICATION_REQUEST",ambiguousRefund.get("intent"));
+        assertFalse(Boolean.TRUE.equals(ambiguousRefund.get("handoffRecommended")));
+        assertEquals(0,db.queryForObject("select count(*) from support_tickets where company_id=?::uuid and conversation_id=?::uuid",Integer.class,companyId,conversation));
         assertEquals(0,db.queryForObject("select count(*) from support_tickets where company_id=?::uuid and conversation_id=?::uuid",Integer.class,companyId,conversation));
         assertEquals(0,db.queryForObject("select count(*) from support_tickets where company_id=?::uuid and conversation_id=?::uuid",Integer.class,companyId,conversation));
 
