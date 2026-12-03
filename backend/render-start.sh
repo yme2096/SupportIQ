@@ -36,6 +36,6 @@ if [ "$service_mode" = "worker" ]; then
     --app.ai.processing.dispatch-locally=false "$@"
 fi
 
-if [ "$service_mode" = "web" ]; then shift; fi
+if [ "$service_mode" = "web" ] && [ "$#" -gt 0 ]; then shift; fi
 exec java -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError -jar /app/app.jar \
   --spring.profiles.active="$active_profile" "$@"
