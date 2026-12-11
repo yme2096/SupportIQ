@@ -3,7 +3,11 @@
 **Updated:** 11 December 2026
 
 **Repository:** [yme2096/SupportIQ](https://github.com/yme2096/SupportIQ)
-**Latest source commit:** `d051636` — *Expose secure expiring agent invitation links*
+**Latest GitHub `main`:** `0521872` — report formatting
+
+**Latest deployed frontend:** `d534497`
+
+**Latest deployed backend:** `d051636` — *Expose secure expiring agent invitation links*
 
 ## Delivery status
 
