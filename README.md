@@ -115,7 +115,7 @@ npm audit --audit-level=high
 Pop-Location
 ```
 
-The latest recorded local run passed 27 backend tests and 5 frontend tests. The backend tests include mocked Gemini request and failure cases; they do not prove live Gemini access. See [TEST_RESULTS.md](TEST_RESULTS.md) and [SECURITY_REVIEW.md](SECURITY_REVIEW.md) for verification scope.
+The latest client-delivery checks passed 22 focused backend unit tests, 6 frontend tests, and the production frontend build. The hosted walkthrough verified the company admin and invited agent flows, public chat, knowledge retrieval, and live agent handoff. The full database integration suite is not currently green in this environment; see [CLIENT_DELIVERY_REPORT.md](CLIENT_DELIVERY_REPORT.md) for the exact failure and verification boundaries. Mocked Gemini tests do not prove live Gemini access. See [TEST_RESULTS.md](TEST_RESULTS.md) and [SECURITY_REVIEW.md](SECURITY_REVIEW.md) for broader verification scope.
 
 ## Project documentation
 
@@ -126,12 +126,15 @@ The latest recorded local run passed 27 backend tests and 5 frontend tests. The 
 - [Known limitations](KNOWN_LIMITATIONS.md)
 - [Deployment preparation](DEPLOYMENT_GUIDE.md)
 - [Zero-cost Render + Neon demonstration deployment](docs/DEPLOYMENT_FREE_TIER.md)
+- [Client user guide](CLIENT_USER_GUIDE.md)
+- [Client delivery report and screenshots](CLIENT_DELIVERY_REPORT.md)
 
 ## Current Limitations
 
 - The Render backend sleeps after 15 minutes without traffic, so the first request after idle time can take about a minute. This is a portfolio demonstration on free tiers, not a production availability commitment.
 - The existing Neon Free project stores uploaded source files, extracted text, embeddings, conversations, and application records in PostgreSQL. Storage and compute are limited by the Neon Free quota; this is not a backup or high-availability guarantee.
 - Gemini credentials are not configured on the live deployment. It uses local deterministic embeddings and the safe extractive/fallback response path.
-- Live billing and refunds are demo-only; no payment or refund money is transferred. Email delivery is not configured, so live agent invitations can be created but do not return a shareable invitation link.
-- API and WebSocket workflows have been verified live. A full signed-in visual browser walkthrough, mobile layout review, real AGENT-role invitation acceptance, and Super Admin dashboard walkthrough remain unverified.
+- Live billing and refunds are demo-only; no payment or refund money is transferred. Email delivery is not configured; company administrators can issue a single-use invitation link that expires after seven days.
+- Gemini credentials are not configured, so company answers use local deterministic embeddings and extractive matching with safe fallback and handoff behavior.
+- Super Admin dashboard access was not verified because no Super Admin test account was available. The backend integration suite also remains blocked in this environment by PostgreSQL rejecting the `Asia/Calcutta` timezone during test context startup.
 - The service has not had an external penetration test or production operations review.
