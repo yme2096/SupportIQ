@@ -1,7 +1,8 @@
 # SupportIQ Client Delivery Report
 
-**Updated:** 11 December 2026  
-**Repository:** [yme2096/SupportIQ](https://github.com/yme2096/SupportIQ)  
+**Updated:** 11 December 2026
+
+**Repository:** [yme2096/SupportIQ](https://github.com/yme2096/SupportIQ)
 **Latest source commit:** `d051636` — *Expose secure expiring agent invitation links*
 
 ## Delivery status
