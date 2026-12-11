@@ -38,7 +38,7 @@ Only upload material your company has approved for customer support. The assista
 
 ### Team
 
-Administrators can view members, change eligible roles, suspend or reactivate members, and start an agent invitation. Invitation delivery depends on the workspace email configuration. If the workspace does not provide a shareable invitation link, ask your SupportIQ administrator to configure delivery before onboarding agents. Share any invitation link privately with its intended recipient.
+Administrators can view members, change eligible roles, suspend or reactivate members, and create an agent invitation. The invitation link expires after seven days and can be used once. Share it privately with the intended agent; anyone who receives it can accept the invitation until it expires.
 
 ### Customer chat and website widget
 

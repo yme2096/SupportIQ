@@ -32,6 +32,7 @@ public class AuthService {
     @Value("${app.security.refresh-days:14}") long refreshDays;
     @Value("${app.security.frontend-url}") String frontendUrl;
     @Value("${app.security.local-link-exposure:true}") boolean exposeLocalLinks;
+    @Value("${app.security.invitation-link-exposure:true}") boolean exposeInvitationLinks;
 
     public AuthService(JdbcTemplate db, PasswordEncoder passwords, JwtEncoder jwtEncoder, BillingService billing) {
         this.db = db; this.passwords = passwords; this.jwtEncoder = jwtEncoder; this.billing=billing;
@@ -160,7 +161,9 @@ public class AuthService {
         result.put("email", normalized);
         result.put("role", "AGENT");
         result.put("expiresInDays", 7);
-        if (exposeLocalLinks) result.put("invitationUrl", frontendUrl + "/accept-invitation?token=" + raw);
+        // Invitation links are returned only from the authenticated, company-admin-only
+        // endpoint. They are single-use, stored as a hash, and expire after seven days.
+        if (exposeInvitationLinks) result.put("invitationUrl", frontendUrl + "/accept-invitation?token=" + raw);
         return result;
     }
 
