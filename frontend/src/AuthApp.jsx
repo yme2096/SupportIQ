@@ -43,7 +43,7 @@ function SessionProvider({ children }) {
 }
 
 function Brand({ subtitle = 'Customer support, thoughtfully improved.' }) {
-  return <div className="auth-brand"><div className="auth-logo"><span><Bot size={23} /></span>Support<b>IQ</b></div><p>{subtitle}</p></div>;
+  return <div className="auth-brand"><p>{subtitle}</p></div>;
 }
 function Landing() {
   const { user } = useContext(AuthContext);
@@ -136,12 +136,12 @@ function PublicOrders() {
 function PlatformRoute(){const{user,signOut}=useContext(AuthContext);return <PlatformWorkspace user={user} signOut={signOut}/>;}
 function Protected({ children, roles }) {
   const { user, ready } = useContext(AuthContext);
-  if (!ready) return <div className="session-loading">Loading your secure workspace…</div>;
+  if (!ready) return <div className="session-loading"><div><span className="session-spinner"/><h1>Starting your secure workspace</h1><p>The free service may be waking up. This usually takes a short moment.</p><button onClick={() => window.location.reload()}>Try again</button></div></div>;
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to={user.role==='SUPER_ADMIN'?'/platform':user.role === 'COMPANY_ADMIN' ? '/onboarding' : user.role === 'CUSTOMER' ? '/customer' : '/app'} replace />;
   return children;
 }
-function Entry() { const { user, ready } = useContext(AuthContext); if (!ready) return <div className="session-loading">Loading SupportIQ…</div>; return user ? <Navigate to={user.role==='SUPER_ADMIN'?'/platform':user.role === 'COMPANY_ADMIN' ? '/onboarding' : '/app'} replace /> : <Landing />; }
+function Entry() { const { user } = useContext(AuthContext); return user ? <Navigate to={user.role==='SUPER_ADMIN'?'/platform':user.role === 'COMPANY_ADMIN' ? '/onboarding' : '/app'} replace /> : <Landing />; }
 function PostLogin() { const { user } = useContext(AuthContext); return <Navigate to={user?.role==='SUPER_ADMIN'?'/platform':user?.role === 'COMPANY_ADMIN' ? '/onboarding' : user?.role === 'CUSTOMER' ? '/customer' : '/app'} replace />; }
 function AuthLayout({ title, description, children }) { return <div className="auth-page"><div className="auth-panel"><Link to="/" className="auth-logo"><span><Bot size={22} /></span>Support<b>IQ</b></Link><div className="auth-form-wrap"><Brand /><h1>{title}</h1><p className="auth-description">{description}</p>{children}</div><small className="auth-legal">Your workspace is protected with company-scoped access controls.</small></div><div className="auth-visual"><div className="auth-visual-orb"><Bot size={100} /></div><h2>Care that feels<br />effortlessly human.</h2><p>Reliable answers, sensitive handoffs, and one shared support workspace.</p><span><ShieldCheck size={16} /> Company data stays in its workspace</span></div></div>; }
 function Field({ label, children }) { return <label className="auth-field"><span>{label}</span>{children}</label>; }

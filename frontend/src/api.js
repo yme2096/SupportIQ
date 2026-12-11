@@ -1,4 +1,4 @@
-export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+export const API_BASE = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8080' : 'https://supportiq-backend-uu7f.onrender.com');
 let accessToken = null;
 let refreshInFlight = null;
 
@@ -17,17 +17,17 @@ export async function api(path, options = {}) {
     const chatToken = conversationId ? sessionStorage.getItem(`supportiq-chat-token:${conversationId}`) : null;
     if (chatToken) headers.set('X-Conversation-Token', chatToken);
   }
-  let response = await fetch(API_BASE + path, { ...fetchOptions, headers, credentials: 'include' });
+  let response = await requestWithTimeout(API_BASE + path, { ...fetchOptions, headers, credentials: 'include' });
   if (response.status === 401 && accessToken && !publicRequest && !isAuthPublic && !options._retried) {
     try {
-      if (!refreshInFlight) refreshInFlight = fetch(API_BASE + '/api/auth/refresh', { method: 'POST', credentials: 'include' }).then(async r => {
+      if (!refreshInFlight) refreshInFlight = requestWithTimeout(API_BASE + '/api/auth/refresh', { method: 'POST', credentials: 'include' }).then(async r => {
         if (!r.ok) throw new Error('Session expired. Sign in again.');
         return r.json();
       }).finally(() => { refreshInFlight = null; });
       const refreshed = await refreshInFlight;
       setAccessToken(refreshed.accessToken);
       headers.set('Authorization', `Bearer ${refreshed.accessToken}`);
-      response = await fetch(API_BASE + path, { ...fetchOptions, headers, credentials: 'include' });
+      response = await requestWithTimeout(API_BASE + path, { ...fetchOptions, headers, credentials: 'include' });
     } catch {
       setAccessToken(null);
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('supportiq:session-expired'));
@@ -36,4 +36,20 @@ export async function api(path, options = {}) {
   const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
   if (!response.ok) throw Object.assign(new Error(data.error || 'Request failed.'), { status: response.status });
   return data;
+}
+
+async function requestWithTimeout(url, options) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort(options.signal.reason);
+    else options.signal.addEventListener('abort', () => controller.abort(options.signal.reason), { once: true });
+  }
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error('SupportIQ is taking longer than expected to respond. Please retry.');
+    if (error instanceof TypeError) throw new Error('SupportIQ could not reach the service. Check your connection and retry.');
+    throw error;
+  } finally { clearTimeout(timeout); }
 }

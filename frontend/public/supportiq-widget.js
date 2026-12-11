@@ -57,17 +57,23 @@
   launcher.addEventListener('click', () => { panel.classList.toggle('open'); if (panel.classList.contains('open')) { launcher.removeAttribute('data-unread'); input.focus(); } });
 
   function showError(message) { error.textContent = message; error.classList.remove('hidden'); }
+  async function boundedFetch(url, options = {}) {
+    const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 15000);
+    try { return await fetch(url, { ...options, signal: controller.signal }); }
+    catch (e) { if (e?.name === 'AbortError') throw new Error('Support is taking longer than expected to respond. Please retry.'); throw e; }
+    finally { clearTimeout(timeout); }
+  }
   async function request(path, options = {}) {
     const headers = new Headers(options.headers || {});
     if (state.token) headers.set('X-Conversation-Token', state.token);
-    const response = await fetch(apiUrl(path), { ...options, headers, mode: 'cors', credentials: 'omit' });
+    const response = await boundedFetch(apiUrl(path), { ...options, headers, mode: 'cors', credentials: 'omit' });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Unable to reach company support.');
     return data;
   }
   async function orderRequest(path, options = {}) {
     const headers = new Headers(options.headers || {}); if (state.orderToken) headers.set('X-Order-Access-Token', state.orderToken);
-    const response = await fetch(apiUrl(path), { ...options, headers, mode: 'cors', credentials: 'omit' }); const data = await response.json().catch(() => ({}));
+    const response = await boundedFetch(apiUrl(path), { ...options, headers, mode: 'cors', credentials: 'omit' }); const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.message || data.error || 'Order lookup could not be completed.'); return data;
   }
   function orderField(parent, labelText, type, name, autocomplete) {
@@ -154,7 +160,7 @@
     finally { state.busy = false; send.disabled = false; input.focus(); }
   });
 
-  fetch(apiUrl(`/api/public/widget/${encodeURIComponent(companyId)}/config`), { mode: 'cors', credentials: 'omit' })
+  boundedFetch(apiUrl(`/api/public/widget/${encodeURIComponent(companyId)}/config`), { mode: 'cors', credentials: 'omit' })
     .then(response => { if (!response.ok) throw new Error('This company chat is unavailable.'); return response.json(); })
     .then(config => {
       state.config = config; root.host.style.setProperty('--primary', /^#[\da-fA-F]{6}$/.test(config.primaryColor) ? config.primaryColor : '#6859cf');

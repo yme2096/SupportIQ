@@ -20,6 +20,13 @@ describe('SupportIQ authentication pages', () => {
   });
   afterEach(() => { cleanup(); sessionStorage.clear(); });
 
+  it('shows the public landing page while a free backend is still waking up', async () => {
+    window.history.replaceState({}, '', '/');
+    api.mockImplementation(path => path === '/api/auth/refresh' ? new Promise(() => {}) : Promise.reject(new Error('Unexpected request')));
+    render(<AuthApp />);
+    expect(await screen.findByText(/Helpful answers/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /sign in/i })).toBeInTheDocument();
+  });
   it('signs in and sends a company administrator to onboarding', async () => {
     const user = userEvent.setup();
     api.mockImplementation(async path => {
