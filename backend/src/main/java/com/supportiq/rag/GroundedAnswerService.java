@@ -23,7 +23,7 @@ public class GroundedAnswerService {
     private final ObjectMapper json=new ObjectMapper();
     private static final Pattern TOKEN=Pattern.compile("[\\p{L}\\p{N}]{3,}");
     private static final Pattern SENTENCE=Pattern.compile("(?<=[.!?])\\s+");
-    private static final Set<String> STOP=Set.of("the","and","for","does","how","what","when","where","your","you","are","can","could","would","please","with","this","that","have","has","from","about","will","into","there","their","within","long","take");
+    private static final Set<String> STOP=Set.of("the","and","for","does","do","how","what","when","where","your","you","are","can","could","would","please","with","this","that","have","has","from","about","will","into","there","their","within","long","take","uploaded","sample","policy","policies","document","documents","say","says","tell","explain","information");
     @Value("${app.gemini.api-key:}") private String apiKey;
     @Value("${app.gemini.url}") private String base;
 
@@ -91,7 +91,16 @@ public class GroundedAnswerService {
     private Set<String> tokens(String text) {
         Set<String> result=new java.util.HashSet<>();
         var matcher=TOKEN.matcher(Objects.toString(text,"").toLowerCase(Locale.ROOT));
-        while(matcher.find()) { String token=matcher.group(); if(!STOP.contains(token)) result.add(token.endsWith("s")&&token.length()>4?token.substring(0,token.length()-1):token); }
+        while(matcher.find()) {
+            String token=matcher.group();
+            if(STOP.contains(token)) continue;
+            token=switch(token) {
+                case "shipping", "shipped", "ships", "shipment", "shipments", "dispatch", "dispatched" -> "ship";
+                case "time", "times", "timing" -> "day";
+                default -> token.endsWith("s")&&token.length()>4?token.substring(0,token.length()-1):token;
+            };
+            result.add(token);
+        }
         return result;
     }
 

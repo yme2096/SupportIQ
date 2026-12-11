@@ -36,6 +36,7 @@ class CustomerIntentClassifierTest {
     void routesCompanyKnowledgeQuestionsAndSensitiveRequestsSeparately() {
         assertEquals(CustomerIntentClassifier.Intent.POLICY_QUESTION,classifier.classify("How long does a refund take?",false));
         assertEquals(CustomerIntentClassifier.Intent.POLICY_QUESTION,classifier.classify("What is your return policy?",false));
+        assertEquals(CustomerIntentClassifier.Intent.POLICY_QUESTION,classifier.classify("How long do orders take to ship?",false));
         assertEquals(CustomerIntentClassifier.Intent.PRODUCT_SERVICE_QUESTION,classifier.classify("Is your product waterproof?",false));
         assertEquals(CustomerIntentClassifier.Intent.ORDER_TRACKING,classifier.classify("Where is my order?",false));
         assertEquals(CustomerIntentClassifier.Intent.REFUND_REQUEST,classifier.classify("Where is my refund?",false));

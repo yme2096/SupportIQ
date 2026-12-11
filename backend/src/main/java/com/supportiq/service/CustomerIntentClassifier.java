@@ -28,6 +28,7 @@ public class CustomerIntentClassifier {
     private static final Pattern CANCELLATION=Pattern.compile("\\b(?:cancel|cancellation|cancelation)\\b");
     private static final Pattern ORDER=Pattern.compile("\\b(?:where(?:'s|s| is) (?:my )?(?:order|package)|track(?:ing)? (?:my )?(?:order|package)|order (?:status|tracking|shipped|delivery)|(?:delivery|shipping) status|my (?:order|package) (?:is )?(?:late|missing|not arrived)|shipment status)\\b");
     private static final Pattern POLICY=Pattern.compile("\\b(?:polic(?:y|ies)|returns?|exchanges?|warrant(?:y|ies)|shipping|delivery time|business hours|opening hours|privacy|terms|payment methods|eligible|eligibility)\\b");
+    private static final Pattern SHIPPING_TIMING=Pattern.compile("\\b(?:how long|how many (?:business )?days?)\\b.*\\b(?:ship(?:s|ped|ping)?|dispatch(?:ed)?|shipping)\\b|\\b(?:ship(?:ping)? (?:time|times|policy)|dispatch time|orders? ship within)\\b");
     private static final Pattern REFUND_POLICY=Pattern.compile("\\brefund\\b.*\\b(?:policy|policies|process|time|days|eligible|eligibility|terms|rules|long|take|work)\\b");
     private static final Pattern PRODUCT=Pattern.compile("\\b(?:product|products|service|services|feature|features|compatible|compatibility|available|availability|price|pricing|cost|subscription|plan|plans|account|login|password|sign in|sign-in|website|store)\\b");
     private static final Pattern UNRELATED=Pattern.compile("\\b(?:weather|politics|president|election|joke|recipe|football score|stock price|write code|debug my|homework|math problem)\\b");
@@ -43,6 +44,7 @@ public class CustomerIntentClassifier {
         if(FOLLOW_UP.matcher(text).find()) return hasConversationContext?Intent.FOLLOW_UP:Intent.CLARIFICATION_REQUEST;
         if(CANCEL_POLICY.matcher(text).find()) return Intent.POLICY_QUESTION;
         if(REFUND_POLICY.matcher(text).find()) return Intent.POLICY_QUESTION;
+        if(SHIPPING_TIMING.matcher(text).find()) return Intent.POLICY_QUESTION;
         if(CANCELLATION.matcher(text).find()) return Intent.CANCELLATION_REQUEST;
         if(REFUND.matcher(text).find()&&!text.matches(".*\\b(?:refund|return)\\s+(?:policy|policies)\\b.*")) return Intent.REFUND_REQUEST;
         if(ORDER.matcher(text).find()) return Intent.ORDER_TRACKING;

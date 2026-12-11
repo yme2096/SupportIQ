@@ -47,4 +47,16 @@ class GroundedAnswerServiceTest {
         assertEquals("I cannot confirm that from the approved documents.",result.answer());
         assertEquals(GroundedAnswerService.NO_MATCHING_SOURCE_REASON,result.reason());
     }
+
+    @Test
+    void matchesNaturalShippingParaphrasesToTheGroundedPolicySentence() {
+        KnowledgeChunk source=new KnowledgeChunk(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),"Shipping-policy.txt",0,null,null,
+                "Orders ship within two business days.",0.82);
+        CompanyAiSettings settings=new CompanyAiSettings(true,"GEMINI","gemini-3.8-flash","English","Friendly",4,0.42,true,"I could not confirm that.");
+
+        GroundedAnswerService.AnswerResult result=service.answer("What does the uploaded sample shipping policy say about dispatch time?",List.of(source),settings);
+
+        assertFalse(result.handoffRecommended());
+        assertEquals("According to the approved company information: Orders ship within two business days.",result.answer());
+    }
 }
